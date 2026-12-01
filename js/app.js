@@ -173,15 +173,19 @@ function renderWorkout(w) {
 
 /* ---------- Live data from our server, with sample fallback ---------- */
 
+// Home server: /api/<name>. GitHub Pages: data/<name>.json (built by Actions).
 async function api(name) {
-  try {
-    const res = await fetch(`api/${name}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body.live ? body : null;
-  } catch {
-    return null; // no server (e.g. opened as a file) → sample data
+  for (const url of [`api/${name}`, `data/${name}.json`]) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const body = await res.json();
+      return body.live ? body : null;
+    } catch {
+      // try the next source; if none work, the card shows sample data
+    }
   }
+  return null;
 }
 
 function setLive(tagId, live) {

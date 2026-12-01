@@ -31,6 +31,17 @@ npm start
 Open `http://localhost:8080` on the same computer, or
 `http://<computer's IP>:8080` on your iPhone or tablet (same Wi-Fi).
 
+## Publish on GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` runs `npm test`, fetches the
+data, and publishes the site. It runs on every push and every 30 minutes.
+
+One-time setup: **Settings → Pages → Source: GitHub Actions**.
+
+The site is public, so Oura and GymDogs data stay **off** it by default.
+To turn them on anyway, add the secrets (`OURA_TOKEN`, `GYMDOGS_WORKOUT_URL`)
+and set the repository variable `PUBLISH_PERSONAL_DATA` to `true`.
+
 ## GymDogs workout link
 
 `GYMDOGS_WORKOUT_URL` should return today's workout as JSON:
