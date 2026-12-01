@@ -1,0 +1,47 @@
+name: Connect Oura
+
+# Run this once (Actions → Connect Oura → Run workflow) after tapping Allow
+# on Oura. Paste the code from the address bar, or the whole address.
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Code from the address bar after you tapped Allow (or paste the whole address)'
+        required: true
+
+permissions:
+  contents: read
+  actions: write   # to start a fresh publish at the end
+
+# Never run at the same time as a publish that might be renewing the login.
+concurrency:
+  group: oura-login
+  cancel-in-progress: false
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hide the code in the logs
+        run: echo "::add-mask::$(jq -r '.inputs.code' "$GITHUB_EVENT_PATH")"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Swap the code for a login
+        env:
+          OURA_CODE: ${{ inputs.code }}
+          OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
+          OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
+        run: node scripts/oura-connect.js "$RUNNER_TEMP/oura.json"
+      - name: Save the login as the OURA_TOKENS secret
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
+        run: |
+          gh secret set OURA_TOKENS --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/oura.json"
+          rm -f "$RUNNER_TEMP/oura.json"
+      - name: Publish the site with Oura data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

@@ -13,7 +13,7 @@ tested on iPhone first.
 | Clock, date, greeting | Device clock (Auckland time) | No |
 | Weather | [Open-Meteo](https://open-meteo.com) | No |
 | News | RNZ and NZ Herald RSS feeds | No |
-| Oura sleep and readiness | Oura API v2 | `OURA_TOKEN` |
+| Oura sleep and readiness | Oura API v2 (OAuth) | See **Oura** below |
 | Today's workout | GymDogs API (`workoutPlans`) | `GYMDOGS_API_KEY`, `GYMDOGS_USER_ID` |
 | Home status and buttons | Home Assistant | Later, once the NUC is set up |
 
@@ -61,3 +61,20 @@ otherwise the card says **Rest day**.
 - `test/` – run with `npm test`
 
 Secrets go in `.env`, which is never committed and never served.
+
+## Oura
+
+Oura retired personal tokens in Dec 2025, so Vision logs in with OAuth once
+and then renews itself.
+
+1. Create an app in Oura's developer portal (scopes: **daily**, **heartrate**;
+   redirect URI `http://localhost:8080/oura/callback`).
+2. Add repository secrets `OURA_CLIENT_ID`, `OURA_CLIENT_SECRET`, and
+   `SECRETS_TOKEN` (a fine-grained GitHub token for this repo with
+   **Secrets: read and write**, so the workflow can save renewed logins).
+3. Open the authorise link, tap **Allow**, and copy the address you land on
+   (the page itself won't load; that's fine).
+4. **Actions → Connect Oura → Run workflow**, paste the address.
+
+The login is stored in the `OURA_TOKENS` secret. Each publish renews it when
+it's close to expiring and saves the new one straight away.
