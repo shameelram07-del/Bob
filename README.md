@@ -34,7 +34,7 @@ Open `http://localhost:8080` on the same computer, or
 ## Publish on GitHub Pages
 
 The workflow in `.github/workflows/pages.yml` runs `npm test`, fetches the
-data, and publishes the site. It runs on every push and every 30 minutes.
+data, and publishes the site. It runs on every push and every 10 minutes.
 
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
