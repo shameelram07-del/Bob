@@ -1,8 +1,8 @@
 {
-  "name": "bob",
+  "name": "vision",
   "private": true,
   "type": "module",
-  "description": "BoB home morning screen",
+  "description": "Vision home morning screen",
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.js",

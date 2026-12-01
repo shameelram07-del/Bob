@@ -1,4 +1,4 @@
-// BoB home server: serves the screen and the /api/* data.
+// Vision home server: serves the screen and the /api/* data.
 // Run with:  node server.js   (Node 18+, no installs needed)
 // Then open http://<this-computer's-ip>:8080 on the iPhone or tablet.
 import http from 'node:http';
@@ -63,4 +63,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`BoB running on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Vision running on http://localhost:${PORT}`));

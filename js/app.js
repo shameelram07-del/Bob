@@ -1,4 +1,4 @@
-// BoB morning screen.
+// Vision morning screen.
 // Live in the browser: clock, date, greeting, Auckland weather (Open-Meteo).
 // From our data (/api/* on the home server, data/*.json on GitHub Pages):
 // news, Oura, workout. Anything not set up yet shows SAMPLE data with a tag.

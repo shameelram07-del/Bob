@@ -1,6 +1,6 @@
-# BoB
+# Vision
 
-Morning screen for the home assistant project, BoB. Runs on any computer now,
+Morning screen for the home assistant project, Vision. Runs on any computer now,
 and moves onto the home server (NUC) later. Shown on a wall-mounted tablet,
 tested on iPhone first.
 
