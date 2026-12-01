@@ -1,6 +1,7 @@
 // Jarvis morning screen — proof of concept.
 // Live: clock, date, greeting, Auckland weather (Open-Meteo, free, no key).
-// Sample: Oura, news, workout — these get swapped for real data later.
+// From our server (/api/*): news, Oura, workout. If any of those isn't set up
+// yet, or the page is opened without the server, it shows SAMPLE data with a tag.
 
 const TZ = 'Pacific/Auckland';
 const NAME = 'Shameel';
@@ -119,7 +120,8 @@ function renderWeather(data) {
 
 function ring(target, label, value, colour) {
   const C = 2 * Math.PI * 44;
-  const dash = (Math.max(0, Math.min(100, value)) / 100) * C;
+  const pct = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+  const dash = (pct / 100) * C;
   target.innerHTML = `
     <div class="dial">
       <svg viewBox="0 0 104 104" role="img" aria-label="${label} ${value} out of 100">
@@ -134,16 +136,25 @@ function ring(target, label, value, colour) {
 }
 
 function renderOura(o) {
-  ring($('ring-readiness'), 'Readiness', o.readiness, 'var(--accent)');
-  ring($('ring-sleep'), 'Sleep', o.sleep, 'var(--warm)');
-  $('oura-extra').textContent = `${o.asleep} asleep · Resting HR ${o.restingHr}`;
+  ring($('ring-readiness'), 'Readiness', o.readiness ?? '–', 'var(--accent)');
+  ring($('ring-sleep'), 'Sleep', o.sleep ?? '–', 'var(--warm)');
+  $('oura-extra').textContent = [o.asleep && `${o.asleep} asleep`, o.restingHr && `Resting HR ${o.restingHr}`]
+    .filter(Boolean).join(' · ') || '\u00a0';
 }
 
 /* ---------- News (sample) ---------- */
 
+function timeAgo(iso) {
+  const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  if (!Number.isFinite(mins)) return '';
+  if (mins < 60) return `${Math.max(1, mins)} min ago`;
+  const hrs = Math.round(mins / 60);
+  return hrs < 24 ? `${hrs} hr ago` : `${Math.round(hrs / 24)} d ago`;
+}
+
 function renderNews(items) {
   $('news-list').replaceChildren(...items.map((n) => el('article', { class: 'news-item' }, [
-    el('div', { class: 'news-src', text: `${n.source} · ${n.age}` }),
+    el('div', { class: 'news-src', text: [n.source, n.age ?? (n.published && timeAgo(n.published))].filter(Boolean).join(' · ') }),
     el('div', { class: 'news-title', text: n.title }),
   ])));
 }
@@ -152,19 +163,55 @@ function renderNews(items) {
 
 function renderWorkout(w) {
   $('wo-name').textContent = w.name;
-  $('wo-meta').textContent = `${w.exercises.length} exercises · about ${w.minutes} min`;
+  $('wo-meta').textContent = [`${w.exercises.length} exercises`, w.minutes && `about ${w.minutes} min`]
+    .filter(Boolean).join(' · ');
   $('wo-list').replaceChildren(...w.exercises.map((e) => el('li', {}, [
     el('b', { text: e.name }),
     el('span', { text: e.sets }),
   ])));
 }
 
+/* ---------- Live data from our server, with sample fallback ---------- */
+
+async function api(name) {
+  try {
+    const res = await fetch(`api/${name}`, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body.live ? body : null;
+  } catch {
+    return null; // no server (e.g. opened as a file) → sample data
+  }
+}
+
+function setLive(tagId, live) {
+  $(tagId).hidden = live;
+}
+
+async function loadNews() {
+  const r = await api('news');
+  renderNews(r?.items?.length ? r.items : SAMPLE.news);
+  setLive('tag-news', Boolean(r?.items?.length));
+}
+
+async function loadOura() {
+  const r = await api('oura');
+  renderOura(r?.data ?? SAMPLE.oura);
+  setLive('tag-oura', Boolean(r?.data));
+}
+
+async function loadWorkout() {
+  const r = await api('workout');
+  renderWorkout(r?.data?.exercises?.length ? r.data : SAMPLE.workout);
+  setLive('tag-workout', Boolean(r?.data?.exercises?.length));
+}
+
 /* ---------- Start ---------- */
 
-tickClock();
-setInterval(tickClock, 10_000);
-loadWeather();
-setInterval(loadWeather, 15 * 60_000);
-renderOura(SAMPLE.oura);
-renderNews(SAMPLE.news);
-renderWorkout(SAMPLE.workout);
+function every(fn, ms) { fn(); setInterval(fn, ms); }
+
+every(tickClock, 10_000);
+every(loadWeather, 15 * 60_000);
+every(loadNews, 10 * 60_000);
+every(loadOura, 15 * 60_000);
+every(loadWorkout, 15 * 60_000);
