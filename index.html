@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1116">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Jarvis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="screen">
+    <header class="top">
+      <div class="hello">
+        <div class="date" id="date">&nbsp;</div>
+        <h1 id="greeting">Good morning, Shameel</h1>
+      </div>
+      <div class="top-right">
+        <div class="pill">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+          Say “Hey Jarvis”
+        </div>
+        <div class="clock" id="clock">--:--</div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card weather" aria-labelledby="weather-h">
+        <h2 id="weather-h" class="label">Weather · Auckland</h2>
+        <div class="weather-now">
+          <div class="big" id="w-temp">--°</div>
+          <div>
+            <div class="strong" id="w-desc">Loading…</div>
+            <div class="muted" id="w-range">&nbsp;</div>
+          </div>
+        </div>
+        <div class="hours" id="w-hours"></div>
+      </section>
+
+      <section class="card oura" aria-labelledby="oura-h">
+        <h2 id="oura-h" class="label">Oura · Last night <span class="tag">Sample</span></h2>
+        <div class="rings">
+          <figure class="ring" id="ring-readiness"></figure>
+          <figure class="ring" id="ring-sleep"></figure>
+        </div>
+        <div class="muted center" id="oura-extra">&nbsp;</div>
+      </section>
+
+      <section class="card news" aria-labelledby="news-h">
+        <h2 id="news-h" class="label">Top news <span class="tag">Sample</span></h2>
+        <div id="news-list" class="news-list"></div>
+        <div class="muted hint">“Hey Jarvis, read me the news”</div>
+      </section>
+
+      <section class="card workout" aria-labelledby="workout-h">
+        <div class="workout-head">
+          <h2 id="workout-h" class="label">Today’s workout · GymDogs <span class="tag">Sample</span></h2>
+          <div class="title" id="wo-name">&nbsp;</div>
+          <div class="muted" id="wo-meta">&nbsp;</div>
+        </div>
+        <ol class="exercises" id="wo-list"></ol>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <div class="status"><span class="dot" aria-hidden="true"></span><span>Home status appears here once Home Assistant is connected</span></div>
+      <div class="actions">
+        <button type="button" disabled>Morning</button>
+        <button type="button" disabled>Cameras</button>
+        <button type="button" class="primary" disabled>All lights off</button>
+      </div>
+    </footer>
+  </div>
+  <script src="js/app.js"></script>
+</body>
+</html>
