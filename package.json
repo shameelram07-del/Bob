@@ -1,8 +1,8 @@
 {
-  "name": "jarvis",
+  "name": "bob",
   "private": true,
   "type": "module",
-  "description": "Jarvis home morning screen",
+  "description": "BoB home morning screen",
   "engines": { "node": ">=18" },
   "scripts": {
     "start": "node server.js",

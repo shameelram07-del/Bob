@@ -1,11 +1,12 @@
-// Jarvis morning screen — proof of concept.
-// Live: clock, date, greeting, Auckland weather (Open-Meteo, free, no key).
-// From our server (/api/*): news, Oura, workout. If any of those isn't set up
-// yet, or the page is opened without the server, it shows SAMPLE data with a tag.
+// BoB morning screen.
+// Live in the browser: clock, date, greeting, Auckland weather (Open-Meteo).
+// From our data (/api/* on the home server, data/*.json on GitHub Pages):
+// news, Oura, workout. Anything not set up yet shows SAMPLE data with a tag.
 
 const TZ = 'Pacific/Auckland';
-const NAME = 'Shameel';
 const LOCATION = { lat: -36.85, lon: 174.76 }; // Auckland
+const NEWS_CYCLE_MS = 9000;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const SAMPLE = {
   oura: { readiness: 84, sleep: 78, asleep: '7h 12m', restingHr: 54 },
@@ -27,6 +28,9 @@ const SAMPLE = {
   },
 };
 
+// What the one-line summary is built from (live data only).
+const state = { weather: null, oura: null, workout: null };
+
 const $ = (id) => document.getElementById(id);
 
 function el(tag, attrs = {}, children = []) {
@@ -35,35 +39,115 @@ function el(tag, attrs = {}, children = []) {
     if (k === 'text') node.textContent = v;
     else node.setAttribute(k, v);
   }
-  for (const c of [].concat(children)) node.append(c);
+  for (const c of [].concat(children)) if (c != null) node.append(c);
   return node;
 }
 
-/* ---------- Clock, date, greeting ---------- */
+/* ---------- Motion helpers ---------- */
 
-function nzParts(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-NZ', {
-    timeZone: TZ, hour: 'numeric', hour12: false,
-  }).formatToParts(date);
-  return Number(parts.find((p) => p.type === 'hour').value) % 24;
+// Cards fade up out of a blur as they scroll into view.
+const revealer = 'IntersectionObserver' in window && !REDUCED
+  ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add('in');
+      e.target.dispatchEvent(new Event('in'));
+      revealer.unobserve(e.target);
+    }
+  }, { threshold: 0.12 })
+  : null;
+
+document.querySelectorAll('.reveal').forEach((node) => {
+  if (revealer) revealer.observe(node);
+  else node.classList.add('in');
+});
+
+/** Run fn once the card holding `node` is on screen. */
+function whenIn(node, fn) {
+  const card = node.closest('.reveal');
+  if (!card || card.classList.contains('in')) fn();
+  else card.addEventListener('in', fn, { once: true });
+}
+
+/** Count a number up (or down) to its new value. */
+function countTo(node, to) {
+  if (!Number.isFinite(to)) { node.textContent = '–'; delete node.dataset.v; return; }
+  const from = Number(node.dataset.v ?? 0);
+  node.dataset.v = to;
+  if (REDUCED || from === to) { node.textContent = to; return; }
+  whenIn(node, () => {
+    const start = performance.now();
+    const dur = 1400;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - (1 - t) ** 3;
+      node.textContent = Math.round(from + (to - from) * eased);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/** Swap text with a small rise-and-unblur, only when it actually changes. */
+function setTicking(node, text) {
+  if (node.textContent === text) return;
+  node.replaceChildren(el('span', { class: REDUCED ? '' : 'tick', text }));
+}
+
+/* ---------- Clock, date, greeting, time-of-day colour ---------- */
+
+function nzHour(now) {
+  const h = new Intl.DateTimeFormat('en-NZ', { timeZone: TZ, hour: 'numeric', hour12: false })
+    .formatToParts(now).find((p) => p.type === 'hour').value;
+  return Number(h) % 24;
+}
+
+function timeOfDay(h) {
+  if (h >= 5 && h < 11) return 'dawn';
+  if (h >= 11 && h < 17) return 'day';
+  if (h >= 17 && h < 21) return 'dusk';
+  return 'night';
 }
 
 function tickClock() {
   const now = new Date();
-  $('clock').textContent = new Intl.DateTimeFormat('en-NZ', {
-    timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true,
-  }).format(now).replace(/\s?[ap]m$/i, '');
-  $('date').textContent = new Intl.DateTimeFormat('en-NZ', {
-    timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long',
-  }).format(now);
-  const h = nzParts(now);
-  const part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
-  $('greeting').textContent = `Good ${part}, ${NAME}`;
+  const parts = new Intl.DateTimeFormat('en-NZ', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hour12: true })
+    .formatToParts(now);
+  const get = (t) => parts.find((p) => p.type === t)?.value ?? '';
+  setTicking($('clock-hm'), `${get('hour')}:${get('minute')}`);
+  $('clock-ap').textContent = get('dayPeriod').toLowerCase().replace(/\./g, '');
+  $('date').textContent = new Intl.DateTimeFormat('en-NZ', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+
+  const h = nzHour(now);
+  const greet = h < 4 ? 'Still up,' : h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
+  if ($('greet-part').textContent !== greet) $('greet-part').textContent = greet;
+  document.documentElement.dataset.tod = timeOfDay(h);
+}
+
+/* ---------- Summary line ---------- */
+
+function renderSummary() {
+  const bits = [];
+  const w = state.weather;
+  if (w) {
+    bits.push(el('b', { text: `${w.temp}°` }), ` and ${w.desc.toLowerCase()}`);
+    bits.push(w.rain >= 60 ? '. Bring a jacket. ' : '. ');
+  }
+  const o = state.oura;
+  if (o && Number.isFinite(o.readiness)) {
+    const mood = o.readiness >= 85 ? 'you’re primed' : o.readiness >= 70 ? 'good to go' : 'take it easy';
+    bits.push('Readiness ', el('b', { text: String(o.readiness) }), `, ${mood}. `);
+  }
+  const wo = state.workout;
+  if (wo) {
+    if (wo.restDay || !wo.exercises?.length) bits.push('Rest day today.');
+    else bits.push(el('b', { text: wo.name }), ' on the board.');
+  }
+  $('summary').replaceChildren(...(bits.length ? bits : ['Here’s your day.']));
 }
 
 /* ---------- Weather ---------- */
 
-// One or two words, to fit under each time.
 const SHORT_CODES = {
   0: 'Clear', 1: 'Clear', 2: 'Some cloud', 3: 'Cloudy', 45: 'Fog', 48: 'Fog',
   51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 56: 'Drizzle', 57: 'Drizzle',
@@ -75,16 +159,55 @@ const SHORT_CODES = {
 const WEATHER_CODES = {
   0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy',
   45: 'Foggy', 48: 'Foggy', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle',
+  56: 'Freezing drizzle', 57: 'Freezing drizzle',
   61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain',
-  71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 80: 'Showers', 81: 'Showers',
-  82: 'Heavy showers', 95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms',
+  71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow', 80: 'Showers', 81: 'Showers',
+  82: 'Heavy showers', 85: 'Snow showers', 86: 'Snow showers', 95: 'Thunderstorms', 96: 'Thunderstorms', 99: 'Thunderstorms',
 };
+
+function iconKind(code, night) {
+  if (code <= 1) return night ? 'moon' : 'sun';
+  if (code === 2) return night ? 'moon-cloud' : 'sun-cloud';
+  if (code === 3) return 'cloud';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'rain';
+}
+
+const CLOUD = '<path class="cloud" d="M30 70h44a13 13 0 0 0 1-26 19 19 0 0 0-36-6 15 15 0 0 0-9 32z"/>';
+const SUN = (() => {
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    const p = (r) => [50 + r * Math.cos(a), 50 + r * Math.sin(a)].map((n) => n.toFixed(1));
+    const [x1, y1] = p(27); const [x2, y2] = p(37);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }).join('');
+  return `<g class="sunrays">${rays}</g><circle class="sun-core" cx="50" cy="50" r="17"/>`;
+})();
+const MOON = '<path class="moon" d="M58 22a30 30 0 1 0 22 44A25 25 0 0 1 58 22z"/>';
+
+function weatherIcon(kind) {
+  const up = (inner) => `<g transform="translate(0 -10)">${inner}</g>`;
+  const body = {
+    sun: SUN,
+    moon: MOON,
+    'sun-cloud': `<g transform="translate(-2 -6) scale(.78)">${SUN}</g><g transform="translate(6 8)">${CLOUD}</g>`,
+    'moon-cloud': `<g transform="translate(-4 -8) scale(.7)">${MOON}</g><g transform="translate(6 8)">${CLOUD}</g>`,
+    cloud: `<g transform="translate(0 2)">${CLOUD}</g>`,
+    rain: `${up(CLOUD)}<line class="drop" x1="40" y1="72" x2="37" y2="80"/><line class="drop" x1="54" y1="72" x2="51" y2="80"/><line class="drop" x1="68" y1="72" x2="65" y2="80"/>`,
+    snow: `${up(CLOUD)}<circle class="flake" cx="40" cy="76" r="3"/><circle class="flake" cx="54" cy="76" r="3"/><circle class="flake" cx="68" cy="76" r="3"/>`,
+    storm: `${up(CLOUD)}<path class="bolt" d="M54 62 42 80h10l-4 14 14-20H52l4-12z"/>`,
+    fog: `${up(CLOUD)}<line class="fogline" x1="28" y1="74" x2="72" y2="74"/><line class="fogline" x1="34" y1="84" x2="78" y2="84"/>`,
+  }[kind] ?? SUN;
+  return `<svg class="wx" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}
 
 async function loadWeather() {
   const url = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}`
-    + '&current=temperature_2m,weather_code'
-    + '&hourly=temperature_2m,weather_code'
+    + '&current=temperature_2m,weather_code,is_day'
+    + '&hourly=temperature_2m,weather_code,is_day'
     + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
     + `&timezone=${encodeURIComponent(TZ)}&forecast_days=2`;
   try {
@@ -93,65 +216,106 @@ async function loadWeather() {
     renderWeather(await res.json());
   } catch (err) {
     console.warn('Weather failed', err);
-    $('w-desc').textContent = 'Weather unavailable';
+    if (!state.weather) $('w-desc').textContent = 'Weather unavailable';
   }
+}
+
+function isNight(isDay, hourStr) {
+  if (isDay === 0 || isDay === 1) return isDay === 0;
+  const h = Number(String(hourStr).slice(11, 13));
+  return h >= 20 || h < 6;
 }
 
 function renderWeather(data) {
   const { current, daily, hourly } = data;
-  $('w-temp').textContent = `${Math.round(current.temperature_2m)}°`;
-  $('w-desc').textContent = WEATHER_CODES[current.weather_code] ?? 'Unknown';
-  $('w-range').textContent =
-    `High ${Math.round(daily.temperature_2m_max[0])}° · Low ${Math.round(daily.temperature_2m_min[0])}°`;
+  const temp = Math.round(current.temperature_2m);
+  const desc = WEATHER_CODES[current.weather_code] ?? 'Unknown';
+  const rain = daily.precipitation_probability_max?.[0] ?? 0;
+  const kind = iconKind(current.weather_code, isNight(current.is_day, current.time));
+
+  if ($('w-icon').dataset.kind !== kind) {
+    $('w-icon').innerHTML = weatherIcon(kind);
+    $('w-icon').dataset.kind = kind;
+  }
+  countTo($('w-temp'), temp);
+  $('w-desc').textContent = desc;
+  $('w-range').textContent = `High ${Math.round(daily.temperature_2m_max[0])}° · Low ${Math.round(daily.temperature_2m_min[0])}°`;
 
   // Next three 3-hour slots, then rain chance.
   const nowHour = current.time.slice(0, 13); // "YYYY-MM-DDTHH"
   const start = Math.max(0, hourly.time.findIndex((t) => t.startsWith(nowHour)));
-  const box = $('w-hours');
-  box.replaceChildren();
+  const slots = [];
   for (const offset of [3, 6, 9]) {
     const i = start + offset;
     if (i >= hourly.time.length) break;
     const hour = Number(hourly.time[i].slice(11, 13));
     const label = hour === 0 ? '12am' : hour === 12 ? '12pm' : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
-    box.append(el('div', {}, [
-      el('span', { text: label }),
-      el('span', { text: SHORT_CODES[hourly.weather_code?.[i]] ?? '–' }),
+    const code = hourly.weather_code?.[i];
+    const icon = el('span', { 'aria-hidden': 'true' });
+    icon.innerHTML = weatherIcon(iconKind(code, isNight(hourly.is_day?.[i], hourly.time[i])));
+    slots.push(el('div', { class: 'hour' }, [
+      el('span', { class: 't', text: label }), icon,
+      el('span', { class: 'c', text: SHORT_CODES[code] ?? '–' }),
     ]));
   }
-  box.append(el('div', {}, [
-    el('span', { text: 'Rain' }),
-    el('span', { text: `${daily.precipitation_probability_max[0] ?? 0}%`, style: 'color: var(--accent)' }),
+  const rainNum = el('span');
+  slots.push(el('div', { class: 'hour' }, [
+    el('span', { class: 't', text: 'Rain' }),
+    el('span', { class: 'c acc' }, [rainNum, '%']),
   ]));
+  $('w-hours').replaceChildren(...slots);
+  rainNum.dataset.v = $('w-hours').dataset.rain ?? 0;
+  $('w-hours').dataset.rain = rain;
+  countTo(rainNum, rain);
+  whenIn($('w-rainbar'), () => { $('w-rainbar').style.width = `${Math.max(0, Math.min(100, rain))}%`; });
+
+  state.weather = { temp, desc, rain };
+  renderSummary();
 }
 
-/* ---------- Oura (sample) ---------- */
+/* ---------- Oura ---------- */
 
-function ring(target, label, value, colour) {
+function ensureRing(target, label, colourVar) {
+  if (target.dataset.ready) return;
   const C = 2 * Math.PI * 44;
-  const pct = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
-  const dash = (pct / 100) * C;
   target.innerHTML = `
     <div class="dial">
-      <svg viewBox="0 0 104 104" role="img" aria-label="${label} ${value} out of 100">
-        <circle cx="52" cy="52" r="44" fill="none" stroke="var(--line)" stroke-width="9"/>
-        <circle cx="52" cy="52" r="44" fill="none" stroke="${colour}" stroke-width="9"
-          stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${C.toFixed(1)}"
-          transform="rotate(-90 52 52)"/>
+      <svg viewBox="0 0 104 104" role="img" aria-label="${label}">
+        <circle cx="52" cy="52" r="44" fill="none" stroke="var(--track)" stroke-width="8"/>
+        <circle class="arc" cx="52" cy="52" r="44" fill="none" stroke="var(${colourVar})" stroke-width="8"
+          stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}"
+          style="--C:${C.toFixed(1)}; --off:${C.toFixed(1)}; --glow: rgba(var(${colourVar}-rgb), .7)"/>
       </svg>
-      <div class="num">${value}</div>
+      <div class="num">–</div>
     </div>
     <figcaption>${label}</figcaption>`;
+  target.dataset.ready = '1';
+  target.dataset.c = C;
+}
+
+function setRing(target, label, value) {
+  const C = Number(target.dataset.c);
+  const pct = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+  const arc = target.querySelector('.arc');
+  // Two frames so a brand-new ring animates from empty.
+  requestAnimationFrame(() => requestAnimationFrame(() => arc.style.setProperty('--off', (C * (1 - pct / 100)).toFixed(1))));
+  target.querySelector('svg').setAttribute('aria-label', `${label} ${Number.isFinite(value) ? value : 'unknown'} out of 100`);
+  countTo(target.querySelector('.num'), value);
 }
 
 function renderOura(o) {
-  ring($('ring-readiness'), 'Readiness', o.readiness ?? '–', 'var(--accent)');
-  ring($('ring-sleep'), 'Sleep', o.sleep ?? '–', 'var(--warm)');
+  ensureRing($('ring-readiness'), 'Readiness', '--acc');
+  ensureRing($('ring-sleep'), 'Sleep', '--acc2');
+  setRing($('ring-readiness'), 'Readiness', o.readiness);
+  setRing($('ring-sleep'), 'Sleep', o.sleep);
   $('oura-extra').textContent = [o.asleep && `${o.asleep} asleep`, o.restingHr && `Resting HR ${o.restingHr}`]
-    .filter(Boolean).join(' · ') || '\u00a0';
+    .filter(Boolean).join(' · ') || ' ';
 }
 
-/* ---------- News (sample) ---------- */
+/* ---------- News: highlight one story at a time ---------- */
+
+let newsIdx = 0;
+let newsTimer = null;
 
 function timeAgo(iso) {
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60_000);
@@ -161,27 +325,42 @@ function timeAgo(iso) {
   return hrs < 24 ? `${hrs} hr ago` : `${Math.round(hrs / 24)} d ago`;
 }
 
-function renderNews(items) {
-  $('news-list').replaceChildren(...items.map((n) => el('article', { class: 'news-item' }, [
-    el('div', { class: 'news-src', text: [n.source, n.age ?? (n.published && timeAgo(n.published))].filter(Boolean).join(' · ') }),
-    el('div', { class: 'news-title', text: n.title }),
-  ])));
+function showStory(i) {
+  const items = [...$('news-list').children];
+  if (!items.length) return;
+  newsIdx = i % items.length;
+  items.forEach((n, j) => n.classList.toggle('on', j === newsIdx));
 }
 
-/* ---------- Workout (sample) ---------- */
+function renderNews(items) {
+  const list = $('news-list');
+  list.style.setProperty('--cycle', `${NEWS_CYCLE_MS}ms`);
+  list.replaceChildren(...items.map((n) => el('article', { class: 'news-item' }, [
+    el('div', { class: 'news-src', text: [n.source, n.age ?? (n.published && timeAgo(n.published))].filter(Boolean).join(' · ') }),
+    el('div', { class: 'news-title', text: n.title }),
+    el('span', { class: 'bar', 'aria-hidden': 'true' }),
+  ])));
+  clearInterval(newsTimer);
+  whenIn(list, () => {
+    showStory(0);
+    if (!REDUCED && items.length > 1) newsTimer = setInterval(() => showStory(newsIdx + 1), NEWS_CYCLE_MS);
+  });
+}
+
+/* ---------- Workout ---------- */
 
 function renderWorkout(w) {
   $('wo-name').textContent = w.name;
   $('wo-meta').textContent = w.exercises.length
     ? [`${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}`, w.minutes && `about ${w.minutes} min`, w.focus].filter(Boolean).join(' · ')
     : 'Nothing scheduled today. Recover well.';
-  $('wo-list').replaceChildren(...w.exercises.map((e) => el('li', {}, [
+  $('wo-list').replaceChildren(...w.exercises.map((e, i) => el('li', { style: `--i:${i}` }, [
     el('b', { text: e.name }),
     el('span', { text: e.sets }),
   ])));
 }
 
-/* ---------- Live data from our server, with sample fallback ---------- */
+/* ---------- Live data, with sample fallback ---------- */
 
 // Home server: /api/<name>. GitHub Pages: data/<name>.json (built by Actions).
 async function api(name) {
@@ -212,19 +391,23 @@ async function loadOura() {
   const r = await api('oura');
   renderOura(r?.data ?? SAMPLE.oura);
   setLive('tag-oura', Boolean(r?.data));
+  state.oura = r?.data ?? null;
+  renderSummary();
 }
 
 async function loadWorkout() {
   const r = await api('workout');
   renderWorkout(r?.data ?? SAMPLE.workout);
   setLive('tag-workout', Boolean(r?.data));
+  state.workout = r?.data ?? null;
+  renderSummary();
 }
 
 /* ---------- Start ---------- */
 
 function every(fn, ms) { fn(); setInterval(fn, ms); }
 
-every(tickClock, 10_000);
+every(tickClock, 1000);
 every(loadWeather, 15 * 60_000);
 every(loadNews, 10 * 60_000);
 every(loadOura, 15 * 60_000);
