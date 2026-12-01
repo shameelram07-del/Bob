@@ -34,6 +34,7 @@ jobs:
           OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
           GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
         run: |
+          export GH_TOKEN="$(printf '%s' "$GH_TOKEN" | tr -d '[:space:]')"
           node scripts/oura-token.js "$RUNNER_TEMP/oura.json"
           if [ -f "$RUNNER_TEMP/oura.json" ]; then
             # Save the renewed login straight away (old one may no longer work).

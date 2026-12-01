@@ -39,6 +39,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
         run: |
+          # Ignore stray spaces or line breaks picked up when pasting the token.
+          export GH_TOKEN="$(printf '%s' "$GH_TOKEN" | tr -d '[:space:]')"
           gh secret set OURA_TOKENS --repo "$GITHUB_REPOSITORY" < "$RUNNER_TEMP/oura.json"
           rm -f "$RUNNER_TEMP/oura.json"
       - name: Publish the site with Oura data
