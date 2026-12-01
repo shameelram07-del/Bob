@@ -163,8 +163,9 @@ function renderNews(items) {
 
 function renderWorkout(w) {
   $('wo-name').textContent = w.name;
-  $('wo-meta').textContent = [`${w.exercises.length} exercises`, w.minutes && `about ${w.minutes} min`]
-    .filter(Boolean).join(' · ');
+  $('wo-meta').textContent = w.exercises.length
+    ? [`${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}`, w.minutes && `about ${w.minutes} min`, w.focus].filter(Boolean).join(' · ')
+    : 'Nothing scheduled today. Recover well.';
   $('wo-list').replaceChildren(...w.exercises.map((e) => el('li', {}, [
     el('b', { text: e.name }),
     el('span', { text: e.sets }),
@@ -206,8 +207,8 @@ async function loadOura() {
 
 async function loadWorkout() {
   const r = await api('workout');
-  renderWorkout(r?.data?.exercises?.length ? r.data : SAMPLE.workout);
-  setLive('tag-workout', Boolean(r?.data?.exercises?.length));
+  renderWorkout(r?.data ?? SAMPLE.workout);
+  setLive('tag-workout', Boolean(r?.data));
 }
 
 /* ---------- Start ---------- */

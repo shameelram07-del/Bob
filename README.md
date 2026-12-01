@@ -14,7 +14,7 @@ tested on iPhone first.
 | Weather | [Open-Meteo](https://open-meteo.com) | No |
 | News | RNZ and NZ Herald RSS feeds | No |
 | Oura sleep and readiness | Oura API v2 | `OURA_TOKEN` |
-| Today's workout | GymDogs app | `GYMDOGS_WORKOUT_URL` |
+| Today's workout | GymDogs API (`workoutPlans`) | `GYMDOGS_API_KEY`, `GYMDOGS_USER_ID` |
 | Home status and buttons | Home Assistant | Later, once the NUC is set up |
 
 Anything not set up yet shows sample data with an orange **Sample** tag.
@@ -39,17 +39,19 @@ data, and publishes the site. It runs on every push and every 30 minutes.
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
 The site is public, so Oura and GymDogs data stay **off** it by default.
-To turn them on anyway, add the secrets (`OURA_TOKEN`, `GYMDOGS_WORKOUT_URL`)
+To turn them on anyway, add the secrets (`OURA_TOKEN`, `GYMDOGS_API_KEY`,
+`GYMDOGS_USER_ID`)
 and set the repository variable `PUBLISH_PERSONAL_DATA` to `true`.
 
-## GymDogs workout link
+## GymDogs
 
-`GYMDOGS_WORKOUT_URL` should return today's workout as JSON:
+Reads the same `workoutPlans` endpoint the GymDogs app uses.
 
-```json
-{ "name": "Push day", "minutes": 50,
-  "exercises": [ { "name": "Bench press", "sets": "4 × 8" } ] }
-```
+- `GYMDOGS_API_KEY`: the GymDogs app's `NEXT_PUBLIC_PLANS_API_KEY` value
+- `GYMDOGS_USER_ID`: your GymDogs user id
+
+Like the GymDogs home screen, a session only shows if it's dated today;
+otherwise the card says **Rest day**.
 
 ## Files
 

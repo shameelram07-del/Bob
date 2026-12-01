@@ -31,8 +31,8 @@ jobs:
           # repository variable PUBLISH_PERSONAL_DATA to "true".
           PUBLISH_PERSONAL_DATA: ${{ vars.PUBLISH_PERSONAL_DATA }}
           OURA_TOKEN: ${{ secrets.OURA_TOKEN }}
-          GYMDOGS_WORKOUT_URL: ${{ secrets.GYMDOGS_WORKOUT_URL }}
-          GYMDOGS_TOKEN: ${{ secrets.GYMDOGS_TOKEN }}
+          GYMDOGS_API_KEY: ${{ secrets.GYMDOGS_API_KEY }}
+          GYMDOGS_USER_ID: ${{ secrets.GYMDOGS_USER_ID }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

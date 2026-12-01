@@ -19,7 +19,8 @@ for (const item of ['index.html', 'css', 'js']) {
 const env = { ...process.env };
 if (env.PUBLISH_PERSONAL_DATA !== 'true') {
   delete env.OURA_TOKEN;
-  delete env.GYMDOGS_WORKOUT_URL;
+  delete env.GYMDOGS_API_KEY;
+  delete env.GYMDOGS_USER_ID;
 }
 
 for (const name of ROUTES) {
