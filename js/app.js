@@ -121,7 +121,13 @@ function tickClock() {
   const h = nzHour(now);
   const greet = h < 4 ? 'Still up,' : h < 12 ? 'Good morning,' : h < 17 ? 'Good afternoon,' : 'Good evening,';
   if ($('greet-part').textContent !== greet) $('greet-part').textContent = greet;
-  document.documentElement.dataset.tod = timeOfDay(h);
+  const tod = timeOfDay(h);
+  if (document.documentElement.dataset.tod !== tod) {
+    document.documentElement.dataset.tod = tod;
+    // Match the phone's status bar to the background.
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  }
 }
 
 /* ---------- Summary line ---------- */
@@ -284,7 +290,7 @@ function ensureRing(target, label, colourVar) {
         <circle cx="52" cy="52" r="44" fill="none" stroke="var(--track)" stroke-width="8"/>
         <circle class="arc" cx="52" cy="52" r="44" fill="none" stroke="var(${colourVar})" stroke-width="8"
           stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}"
-          style="--C:${C.toFixed(1)}; --off:${C.toFixed(1)}; --glow: rgba(var(${colourVar}-rgb), .7)"/>
+          style="--C:${C.toFixed(1)}; --off:${C.toFixed(1)}; --ring-glow: rgba(var(${colourVar}-rgb), .35)"/>
       </svg>
       <div class="num">–</div>
     </div>
