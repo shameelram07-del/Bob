@@ -63,6 +63,15 @@ function tickClock() {
 
 /* ---------- Weather ---------- */
 
+// One or two words, to fit under each time.
+const SHORT_CODES = {
+  0: 'Clear', 1: 'Clear', 2: 'Some cloud', 3: 'Cloudy', 45: 'Fog', 48: 'Fog',
+  51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 56: 'Drizzle', 57: 'Drizzle',
+  61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Rain', 67: 'Rain',
+  71: 'Snow', 73: 'Snow', 75: 'Snow', 77: 'Snow', 80: 'Showers', 81: 'Showers',
+  82: 'Heavy rain', 85: 'Snow', 86: 'Snow', 95: 'Storms', 96: 'Storms', 99: 'Storms',
+};
+
 const WEATHER_CODES = {
   0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy',
   45: 'Foggy', 48: 'Foggy', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle',
@@ -75,7 +84,7 @@ async function loadWeather() {
   const url = 'https://api.open-meteo.com/v1/forecast'
     + `?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}`
     + '&current=temperature_2m,weather_code'
-    + '&hourly=temperature_2m'
+    + '&hourly=temperature_2m,weather_code'
     + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max'
     + `&timezone=${encodeURIComponent(TZ)}&forecast_days=2`;
   try {
@@ -107,7 +116,7 @@ function renderWeather(data) {
     const label = hour === 0 ? '12am' : hour === 12 ? '12pm' : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
     box.append(el('div', {}, [
       el('span', { text: label }),
-      el('span', { text: `${Math.round(hourly.temperature_2m[i])}°` }),
+      el('span', { text: SHORT_CODES[hourly.weather_code?.[i]] ?? '–' }),
     ]));
   }
   box.append(el('div', {}, [
