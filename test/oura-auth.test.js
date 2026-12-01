@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { authorizeUrl, extractCode, toTokens, freshTokens, exchangeCode, REDIRECT_URI } from '../lib/oura-auth.js';
+import { authorizeUrl, extractCode, toTokens, freshTokens, exchangeCode, REDIRECT_URI, TOKEN_URL, TOKEN_URL_LEGACY } from '../lib/oura-auth.js';
 
 const run = promisify(execFile);
 const NOW = Date.parse('2026-12-01T00:00:00Z');
@@ -48,7 +48,7 @@ test('freshTokens renews a nearly expired login and keeps the NEW refresh token'
   });
   const r = await freshTokens({ access_token: 'a1', refresh_token: 'r1', expires_at: NOW + 60_000 }, creds);
   f.mock.restore();
-  assert.equal(sent.url, 'https://api.ouraring.com/oauth/token');
+  assert.equal(sent.url, 'https://moi.ouraring.com/oauth/v2/ext/oauth-token');
   assert.deepEqual(sent.body, { grant_type: 'refresh_token', refresh_token: 'r1', client_id: 'cid', client_secret: 'shh' });
   assert.deepEqual(r, { changed: true, tokens: { access_token: 'a2', refresh_token: 'r2', expires_at: NOW + 86_400_000 } });
 });
@@ -57,9 +57,31 @@ test('login errors never include tokens', async () => {
   const f = mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'invalid_grant', refresh_token: 'leak' }), { status: 400 }));
   await assert.rejects(
     freshTokens({ refresh_token: 'r1', expires_at: 0 }, creds),
-    (e) => e.message === 'Oura login failed: HTTP 400 (invalid_grant)' && !e.message.includes('r1'),
+    (e) => /HTTP 400 \(invalid_grant\)/.test(e.message) && !e.message.includes('r1') && !e.message.includes('leak'),
   );
   f.mock.restore();
+});
+
+test('code swap tries moi.ouraring.com first, then the old endpoint on 400', async () => {
+  const urls = [];
+  const f = mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(url);
+    return url === TOKEN_URL
+      ? new Response(JSON.stringify({ error: 'invalid_request' }), { status: 400 })
+      : new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 100 }));
+  });
+  const t = await exchangeCode({ code: 'C1', clientId: 'cid', clientSecret: 'shh', now: NOW });
+  f.mock.restore();
+  assert.deepEqual(urls, [TOKEN_URL, TOKEN_URL_LEGACY]);
+  assert.equal(t.access_token, 'a');
+});
+
+test('code swap does not fall back on server errors', async () => {
+  const urls = [];
+  const f = mock.method(globalThis, 'fetch', async (url) => { urls.push(url); return new Response('{}', { status: 503 }); });
+  await assert.rejects(exchangeCode({ code: 'C1', clientId: 'cid', clientSecret: 'shh' }), /HTTP 503/);
+  f.mock.restore();
+  assert.deepEqual(urls, [TOKEN_URL]);
 });
 
 test('exchangeCode sends the code from a pasted address', async () => {
