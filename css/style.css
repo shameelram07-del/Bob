@@ -60,7 +60,7 @@ h1 { font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600
 .muted { color: var(--muted); font-size: 14px; }
 .strong { font-size: 17px; font-weight: 500; }
 .center { text-align: center; }
-.big { font-family: 'Space Grotesk', sans-serif; font-size: 56px; font-weight: 500; line-height: 1; }
+.big { white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-size: 56px; font-weight: 500; line-height: 1; }
 .title { font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600; }
 
 /* Weather */
@@ -115,7 +115,7 @@ button:disabled { opacity: .5; }
 
 /* Wall tablet (landscape, 1000px+) */
 @media (min-width: 1000px) and (orientation: landscape) {
-  .screen { height: 100vh; padding: 36px 40px; gap: 24px; }
+  .screen { min-height: 100vh; padding: 36px 40px; gap: 24px; }
   .top { flex-direction: row; justify-content: space-between; align-items: flex-end; }
   h1 { font-size: 44px; }
   .date { font-size: 15px; }
@@ -127,7 +127,7 @@ button:disabled { opacity: .5; }
     flex: 1; min-height: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(min-content, 1fr));
     gap: 20px;
   }
   .card { border-radius: 20px; padding: 24px; gap: 14px; }
