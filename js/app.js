@@ -338,19 +338,104 @@ function showStory(i) {
   items.forEach((n, j) => n.classList.toggle('on', j === newsIdx));
 }
 
+/* Read aloud with the device's own voice (free, works offline on iPhone/Android). */
+
+const CAN_SPEAK = 'speechSynthesis' in window;
+let speakingBtn = null;
+let newsItems = [];
+
+function pickVoice() {
+  const voices = speechSynthesis.getVoices();
+  for (const lang of ['en-NZ', 'en-AU', 'en-GB', 'en-US']) {
+    const v = voices.find((x) => x.lang === lang || x.lang?.replace('_', '-') === lang);
+    if (v) return v;
+  }
+  return voices.find((x) => x.lang?.startsWith('en')) ?? null;
+}
+
+function storyText(n) {
+  return [n.title, n.summary && n.summary !== n.title ? n.summary : ''].filter(Boolean).join('. ');
+}
+
+function stopSpeaking() {
+  if (!CAN_SPEAK) return;
+  speechSynthesis.cancel();
+  if (speakingBtn) speakingBtn.setAttribute('aria-pressed', 'false');
+  speakingBtn = null;
+  startNewsCycle();
+}
+
+/** Speak a list of texts in order; onEach(i) fires as each one starts. */
+function speak(texts, btn, onEach) {
+  if (!CAN_SPEAK) return;
+  const wasThis = speakingBtn === btn;
+  stopSpeaking();
+  if (wasThis) return; // second tap = stop
+  speakingBtn = btn;
+  btn.setAttribute('aria-pressed', 'true');
+  clearInterval(newsTimer); // hold the highlight on what's being read
+  const voice = pickVoice();
+  texts.forEach((text, i) => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = 0.98;
+    u.onstart = () => onEach?.(i);
+    if (i === texts.length - 1) u.onend = () => { if (speakingBtn === btn) stopSpeaking(); };
+    speechSynthesis.speak(u);
+  });
+}
+
+function safeLink(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const SPEAKER_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+
+function startNewsCycle() {
+  clearInterval(newsTimer);
+  if (!REDUCED && newsItems.length > 1) newsTimer = setInterval(() => showStory(newsIdx + 1), NEWS_CYCLE_MS);
+}
+
 function renderNews(items) {
+  if (speakingBtn) stopSpeaking();
+  newsItems = items;
   const list = $('news-list');
   list.style.setProperty('--cycle', `${NEWS_CYCLE_MS}ms`);
-  list.replaceChildren(...items.map((n) => el('article', { class: 'news-item' }, [
-    el('div', { class: 'news-src', text: [n.source, n.age ?? (n.published && timeAgo(n.published))].filter(Boolean).join(' · ') }),
-    el('div', { class: 'news-title', text: n.title }),
-    el('span', { class: 'bar', 'aria-hidden': 'true' }),
-  ])));
-  clearInterval(newsTimer);
-  whenIn(list, () => {
-    showStory(0);
-    if (!REDUCED && items.length > 1) newsTimer = setInterval(() => showStory(newsIdx + 1), NEWS_CYCLE_MS);
+  list.replaceChildren(...items.map((n, i) => {
+    const href = safeLink(n.link);
+    const head = [
+      el('div', { class: 'news-src', text: [n.source, n.age ?? (n.published && timeAgo(n.published))].filter(Boolean).join(' · ') }),
+      el('div', { class: 'news-title', text: n.title }),
+    ];
+    const body = href
+      ? el('a', { class: 'news-link', href, target: '_blank', rel: 'noopener noreferrer' }, head)
+      : el('div', { class: 'news-link' }, head);
+    const kids = [body];
+    if (CAN_SPEAK) {
+      const btn = el('button', { type: 'button', class: 'listen', 'aria-pressed': 'false', 'aria-label': `Listen: ${n.title}` });
+      btn.innerHTML = SPEAKER_SVG;
+      btn.addEventListener('click', () => speak([storyText(n)], btn, () => showStory(i)));
+      kids.push(btn);
+    }
+    kids.push(el('span', { class: 'bar', 'aria-hidden': 'true' }));
+    return el('article', { class: 'news-item' }, kids);
+  }));
+  whenIn(list, () => { showStory(0); startNewsCycle(); });
+}
+
+if (CAN_SPEAK) {
+  speechSynthesis.getVoices(); // some browsers load voices lazily
+  $('read-all').addEventListener('click', (e) => {
+    const intro = `Here's the news. `;
+    speak(newsItems.map((n, i) => (i === 0 ? intro : '') + storyText(n)), e.currentTarget, (i) => showStory(i));
   });
+} else {
+  $('read-all').hidden = true;
 }
 
 /* ---------- Workout ---------- */

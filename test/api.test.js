@@ -20,6 +20,15 @@ test('parseRss reads titles, decodes entities, skips empty items', () => {
   assert.equal(items[1].published, null);
 });
 
+test('parseRss keeps a short summary for reading aloud', () => {
+  const long = 'word '.repeat(120);
+  const xml = `<rss><channel><item><title>T</title><description><![CDATA[<p>Short &amp; sweet</p>]]></description></item>
+<item><title>U</title><description>${long}</description></item></channel></rss>`;
+  const [a, b] = parseRss(xml, 'RNZ');
+  assert.equal(a.summary, 'Short & sweet');
+  assert.ok(b.summary.length <= 321 && b.summary.endsWith('…'));
+});
+
 test('nzToday uses Auckland time, not UTC', () => {
   // 11pm UTC on 30 Nov is already 1 Dec (Tuesday) in Auckland.
   assert.deepEqual(nzToday(new Date('2026-11-30T23:00:00Z')), { iso: '2026-12-01', dayName: 'tuesday' });
