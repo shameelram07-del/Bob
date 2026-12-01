@@ -29,7 +29,7 @@ const SAMPLE = {
 };
 
 // What the one-line summary is built from (live data only).
-const state = { weather: null, oura: null, workout: null };
+const state = { weather: null, oura: null, workout: null, news: null };
 
 const $ = (id) => document.getElementById(id);
 
@@ -476,6 +476,7 @@ async function loadNews() {
   const r = await api('news');
   renderNews(r?.items?.length ? r.items : SAMPLE.news);
   setLive('tag-news', Boolean(r?.items?.length));
+  state.news = r?.items?.length ? r.items : null;
 }
 
 async function loadOura() {
@@ -493,6 +494,141 @@ async function loadWorkout() {
   state.workout = r?.data ?? null;
   renderSummary();
 }
+
+/* ---------- Ask Vision: talk or type, Claude answers, Vision speaks ---------- */
+
+const ask = {
+  dialog: $('ask'), answer: $('ask-answer'), form: $('ask-form'), input: $('ask-input'),
+  mic: $('ask-mic'), passForm: $('ask-pass'), passInput: $('ask-passcode'),
+  url: null, busy: false, recog: null,
+};
+const PASS_KEY = 'vision-passcode';
+
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+  } catch { /* private mode etc. */ }
+  return null;
+}
+
+async function loadAskConfig() {
+  for (const url of ['api/config', 'data/config.json']) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) { ask.url = (await res.json()).askUrl || null; return; }
+    } catch { /* try next */ }
+  }
+}
+
+function showAnswer(text, kind = '') {
+  ask.answer.className = `ask-answer ${kind}`.trim();
+  ask.answer.textContent = text;
+}
+
+function sayAloud(text) {
+  if (!CAN_SPEAK) return;
+  if (speakingBtn) stopSpeaking();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = pickVoice();
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+function needPasscode() {
+  ask.passForm.hidden = false;
+  ask.passInput.focus();
+}
+
+async function askVision(question) {
+  if (ask.busy) return;
+  if (!ask.url) { showAnswer('Ask Vision isn’t switched on yet.', 'error'); return; }
+  const passcode = store(PASS_KEY);
+  if (!passcode) { needPasscode(); return; }
+  ask.busy = true;
+  showAnswer('Thinking…', 'thinking');
+  const context = {
+    weather: state.weather,
+    workout: state.workout,
+    news: state.news?.map((n) => ({ source: n.source, title: n.title })) ?? null,
+  };
+  try {
+    const res = await fetch(ask.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-vision-passcode': passcode },
+      body: JSON.stringify({ question, context }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      store(PASS_KEY, null);
+      showAnswer('That passcode didn’t work. Enter it again.', 'error');
+      needPasscode();
+      return;
+    }
+    if (!res.ok) { showAnswer(body.error || 'Something went wrong. Try again.', 'error'); return; }
+    showAnswer(body.answer);
+    sayAloud(body.answer);
+    ask.input.value = '';
+  } catch {
+    showAnswer('I can’t reach my brain right now. Check the internet and try again.', 'error');
+  } finally {
+    ask.busy = false;
+  }
+}
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recognition) {
+  ask.mic.addEventListener('click', () => {
+    if (ask.recog) { ask.recog.stop(); return; }
+    if (CAN_SPEAK) speechSynthesis.cancel();
+    const r = new Recognition();
+    r.lang = 'en-NZ';
+    r.interimResults = true;
+    r.onresult = (e) => {
+      const said = [...e.results].map((x) => x[0].transcript).join(' ');
+      ask.input.value = said;
+      if (e.results[e.results.length - 1].isFinal) { r.stop(); askVision(said.trim()); }
+    };
+    r.onerror = (e) => { if (e.error === 'not-allowed') showAnswer('Allow the microphone to talk to Vision.', 'error'); };
+    r.onend = () => { ask.recog = null; ask.mic.setAttribute('aria-pressed', 'false'); };
+    ask.recog = r;
+    ask.mic.setAttribute('aria-pressed', 'true');
+    showAnswer('Listening…', 'thinking');
+    r.start();
+  });
+} else {
+  ask.mic.hidden = true;
+}
+
+ask.form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = ask.input.value.trim();
+  if (q) askVision(q);
+});
+
+ask.passForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = ask.passInput.value.trim();
+  if (!code) return;
+  store(PASS_KEY, code);
+  ask.passInput.value = '';
+  ask.passForm.hidden = true;
+  const q = ask.input.value.trim();
+  if (q) askVision(q); else showAnswer('Saved. What would you like to know?');
+});
+
+$('ask-open').addEventListener('click', () => {
+  if (typeof ask.dialog.showModal === 'function') ask.dialog.showModal(); else ask.dialog.setAttribute('open', '');
+  if (!store(PASS_KEY) && ask.url) needPasscode(); else ask.input.focus();
+});
+$('ask-close').addEventListener('click', () => ask.dialog.close());
+ask.dialog.addEventListener('close', () => {
+  ask.recog?.stop();
+  if (CAN_SPEAK) speechSynthesis.cancel();
+});
+
+loadAskConfig();
 
 /* ---------- Start ---------- */
 

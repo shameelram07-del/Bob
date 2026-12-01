@@ -1,0 +1,14 @@
+{
+  "name": "vision-ask",
+  "private": true,
+  "type": "module",
+  "description": "Vision's private middle piece: holds the Claude key and answers questions",
+  "main": "src/functions/*.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@azure/functions": "^4.17.1"
+  }
+}

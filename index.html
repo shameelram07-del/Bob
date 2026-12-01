@@ -27,10 +27,10 @@
       </div>
       <div class="hero-side">
         <div class="clock rise" style="--d:1"><span id="clock-hm">--:--</span><span class="ampm" id="clock-ap"></span></div>
-        <div class="voice rise" style="--d:3">
+        <button type="button" class="voice rise" style="--d:3" id="ask-open" aria-haspopup="dialog">
           <span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span>
-          <span>Say <i>“Hey Vision”</i></span>
-        </div>
+          <span>Ask <i>Vision</i></span>
+        </button>
       </div>
       <div class="cue" aria-hidden="true">Today<i></i></div>
     </header>
@@ -87,6 +87,33 @@
       </div>
     </footer>
   </div>
+  <dialog class="ask" id="ask" aria-labelledby="ask-h">
+    <div class="ask-top">
+      <h2 id="ask-h">Ask <i>Vision</i></h2>
+      <button type="button" class="icon-btn" id="ask-close" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p class="ask-answer" id="ask-answer" aria-live="polite">Ask me about your day, the weather, the news or your workout.</p>
+    <form class="ask-form" id="ask-form">
+      <label for="ask-input" class="sr-only">Your question</label>
+      <input id="ask-input" type="text" autocomplete="off" enterkeyhint="send" maxlength="500" placeholder="Type, or tap the mic">
+      <button type="button" class="icon-btn mic" id="ask-mic" aria-label="Speak your question" aria-pressed="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      </button>
+      <button type="submit" class="icon-btn send" aria-label="Ask">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <form class="ask-pass" id="ask-pass" hidden>
+      <label for="ask-passcode">Vision passcode (asked once on each device)</label>
+      <div class="ask-pass-row">
+        <input id="ask-passcode" type="password" autocomplete="current-password" required>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="js/app.js"></script>
 </body>
 </html>

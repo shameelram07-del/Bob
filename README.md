@@ -78,3 +78,20 @@ and then renews itself.
 
 The login is stored in the `OURA_TOKENS` secret. Each publish renews it when
 it's close to expiring and saves the new one straight away.
+
+## Ask Vision (Claude)
+
+Tap **Ask Vision** on the screen, then talk or type. The question, plus the
+weather, news and today's workout (never Oura), goes to a small Azure
+Function that holds the Claude key and answers. Quick questions use
+Claude Haiku; bigger ones ("should I…", "explain…") use Claude Sonnet.
+The answer is shown and read aloud.
+
+- Code: `functions/` (Azure Functions, Node 22). Logic in `functions/src/ask-core.js`.
+- Azure app settings: `ANTHROPIC_API_KEY`, `VISION_PASSCODE`, optional
+  `ALLOWED_ORIGINS`, `MAX_PER_DAY`.
+- GitHub: variable `AZURE_FUNCTIONAPP_NAME`, secret
+  `AZURE_FUNCTIONAPP_PUBLISH_PROFILE` (deploys on push), and variable
+  `VISION_ASK_URL` (the function's `/api/ask` address, so the page can find it).
+- The page asks for the passcode once per device. The real spending cap is
+  prepaid Claude credit with auto-reload off.

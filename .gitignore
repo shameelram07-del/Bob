@@ -2,3 +2,5 @@
 node_modules/
 .DS_Store
 _site/
+functions/node_modules/
+functions/local.settings.json

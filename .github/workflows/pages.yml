@@ -51,6 +51,7 @@ jobs:
           # repository variable PUBLISH_PERSONAL_DATA to "true".
           # OURA_TOKEN comes from the "Renew Oura login" step above.
           PUBLISH_PERSONAL_DATA: ${{ vars.PUBLISH_PERSONAL_DATA }}
+          VISION_ASK_URL: ${{ vars.VISION_ASK_URL }}
           GYMDOGS_API_KEY: ${{ secrets.GYMDOGS_API_KEY }}
           GYMDOGS_USER_ID: ${{ secrets.GYMDOGS_USER_ID }}
       - uses: actions/configure-pages@v5

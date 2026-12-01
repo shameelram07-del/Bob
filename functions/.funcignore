@@ -1,0 +1,4 @@
+node_modules/.cache
+*.test.js
+.vscode
+local.settings.json
