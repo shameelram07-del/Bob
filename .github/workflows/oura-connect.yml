@@ -25,6 +25,16 @@ jobs:
     steps:
       - name: Hide the code in the logs
         run: echo "::add-mask::$(jq -r '.inputs.code' "$GITHUB_EVENT_PATH")"
+      - name: Check the GitHub key can save secrets (before using the Oura code)
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_TOKEN }}
+        run: |
+          export GH_TOKEN="$(printf '%s' "$GH_TOKEN" | tr -d '[:space:]')"
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/secrets/public-key" --silent; then
+            echo "::error title=GitHub key::SECRETS_TOKEN can't save secrets. Re-create it (Bob only, Secrets: Read and write) and paste it again. Your Oura code was NOT used."
+            exit 1
+          fi
+          echo "GitHub key OK."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
