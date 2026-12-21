@@ -79,6 +79,20 @@ jobs:
             done
             rm -f "$RUNNER_TEMP/oura.json"
           fi
+      - name: Get GymDogs' week plan (so Vision matches the app exactly)
+        uses: actions/checkout@v4
+        with:
+          repository: shameelram07-del/gym-dogs
+          path: gymdogs-src
+          sparse-checkout: src/lib
+          persist-credentials: false
+      - name: Prepare the week plan
+        run: |
+          if out=$(node scripts/prepare-gymdogs.js gymdogs-src/src/lib "$RUNNER_TEMP/gymdogs"); then
+            echo "GYMDOGS_WEEKPLAN=$out" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=GymDogs::Couldn't load the week plan; only published sessions will show."
+          fi
       - run: node scripts/build-static.js
         env:
           # Personal data stays off the public site unless you set the

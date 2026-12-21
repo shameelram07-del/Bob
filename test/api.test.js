@@ -94,3 +94,31 @@ test('oura combines readiness, sleep score and the main sleep session', async ()
   f.mock.restore();
   assert.deepEqual(body, { live: true, data: { readiness: 84, sleep: 78, asleep: '7h 12m', restingHr: 54, day: '2026-12-01' } });
 });
+
+import { chooseWorkout, fromWeekPlan } from '../lib/workout.js';
+
+const fakeWeek = {
+  planForDate: (iso) => (iso === '2026-12-26'
+    ? { rest: true }
+    : { rest: false, name: 'Push', focus: 'Chest', exercises: [{ name: 'Incline Press', sets: 3, reps: '8-10' }] }),
+  isStaleWeekPublish: (plan, iso) => String(plan?.id || '').startsWith('week-') && plan.name !== 'Push Day',
+};
+
+test('week plan fills in when nothing is published for today (the Push-day bug)', () => {
+  const yesterday = { name: 'Pull Day', date: '2026-12-21', exercises: [{ name: 'Row', sets: 3, reps: 10 }] };
+  const w = chooseWorkout(yesterday, '2026-12-22', fakeWeek);
+  assert.deepEqual(w, { name: 'Push Day', minutes: null, focus: 'Chest', restDay: false, exercises: [{ name: 'Incline Press', sets: '3 × 8-10' }] });
+  assert.equal(chooseWorkout(null, '2026-12-26', fakeWeek).restDay, true);
+});
+
+test('a session published for today still wins, unless it is a stale week publish', () => {
+  const coach = { name: 'Coach Special', date: '2026-12-22', exercises: [{ name: 'Sled', sets: 4, reps: 20 }] };
+  assert.equal(chooseWorkout(coach, '2026-12-22', fakeWeek).name, 'Coach Special');
+  const stale = { id: 'week-2026-12-22', name: 'Pull Day', date: '2026-12-22', exercises: [{ name: 'Row', sets: 3, reps: 10 }] };
+  assert.equal(chooseWorkout(stale, '2026-12-22', fakeWeek).name, 'Push Day');
+});
+
+test('without the week plan, old behaviour stays (not today = rest day)', () => {
+  assert.equal(chooseWorkout({ name: 'Pull Day', date: '2026-12-21', exercises: [] }, '2026-12-22', null).restDay, true);
+  assert.equal(fromWeekPlan(null).name, 'Rest day');
+});
