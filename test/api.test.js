@@ -69,7 +69,9 @@ test('workout calls the GymDogs API with the key and handles 404 as rest day', a
 });
 
 test('oura and workout report not live when not configured', async () => {
-  assert.deepEqual((await handle('oura', {})).body, { live: false, reason: 'OURA_TOKEN not set' });
+  const { fetchedAt, ...notSet } = (await handle('oura', {})).body;
+  assert.deepEqual(notSet, { live: false, reason: 'OURA_TOKEN not set' });
+  assert.ok(Date.parse(fetchedAt));
   assert.equal((await handle('workout', {})).body.live, false);
   assert.equal((await handle('nope', {})).status, 404);
 });
@@ -88,7 +90,7 @@ test('oura combines readiness, sleep score and the main sleep session', async ()
     const key = new URL(url).pathname.split('/').pop();
     return new Response(JSON.stringify({ data: data[key] }));
   });
-  const { body } = await handle('oura', { OURA_TOKEN: 'abc' });
+  const { fetchedAt, ...body } = (await handle('oura', { OURA_TOKEN: 'abc' })).body;
   f.mock.restore();
   assert.deepEqual(body, { live: true, data: { readiness: 84, sleep: 78, asleep: '7h 12m', restingHr: 54, day: '2026-12-01' } });
 });

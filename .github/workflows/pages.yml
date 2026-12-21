@@ -3,8 +3,17 @@ name: Publish to GitHub Pages
 on:
   push:
     branches: [main, claude/intelligent-turing-2vx1iy]
+  # Refresh at 6am, 12pm and 9pm Auckland time (started ~8 min early, as
+  # GitHub's timer can run late). GitHub schedules are in UTC, so there's one
+  # set for summer time (NZDT, UTC+13) and one for winter (NZST, UTC+12);
+  # the "when" job below skips whichever set doesn't match today.
   schedule:
-    - cron: '*/10 * * * *'   # refresh news, Oura and workout every 10 minutes
+    - cron: '52 16 * * *'   # NZDT 5:52am
+    - cron: '52 22 * * *'   # NZDT 11:52am
+    - cron: '52 7 * * *'    # NZDT 8:52pm
+    - cron: '52 17 * * *'   # NZST 5:52am
+    - cron: '52 23 * * *'   # NZST 11:52am
+    - cron: '52 8 * * *'    # NZST 8:52pm
   workflow_dispatch:
 
 permissions:
@@ -18,7 +27,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  when:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+        run: |
+          go=true
+          if [ "$EVENT" = "schedule" ]; then
+            if [ "$(TZ=Pacific/Auckland date +%z)" = "+1300" ]; then
+              summer="52 16 * * *|52 22 * * *|52 7 * * *"
+              case "|$summer|" in *"|$CRON|"*) ;; *) go=false ;; esac
+            else
+              winter="52 17 * * *|52 23 * * *|52 8 * * *"
+              case "|$winter|" in *"|$CRON|"*) ;; *) go=false ;; esac
+            fi
+          fi
+          echo "Schedule '$CRON' -> run: $go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: when
+    if: needs.when.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

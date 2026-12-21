@@ -309,11 +309,37 @@ function setRing(target, label, value) {
   countTo(target.querySelector('.num'), value);
 }
 
+/** Oura's "day" is the day you woke up. Today → "Last night", otherwise the date. */
+function nightLabel(day) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  if (day === today) return 'Last night';
+  const d = new Date(`${day}T12:00:00Z`);
+  return new Intl.DateTimeFormat('en-NZ', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+}
+
+/* How old the fetched data is, shown in the footer. */
+const fetched = {};
+function noteFetched(name, iso) {
+  if (iso) fetched[name] = iso; else delete fetched[name];
+  renderFreshness();
+}
+function renderFreshness() {
+  const times = Object.values(fetched).map((t) => Date.parse(t)).filter(Number.isFinite);
+  if (!times.length) return;
+  const mins = Math.round((Date.now() - Math.min(...times)) / 60_000);
+  const age = mins < 2 ? 'just now' : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} hr ago`;
+  $('status-text').textContent = `Data updated ${age} · Home controls arrive with Home Assistant`;
+  document.querySelector('.status .dot').style.background = mins > 45 ? 'var(--acc)' : 'var(--ok, #6E9F6B)';
+}
+setInterval(renderFreshness, 60_000);
+
 function renderOura(o) {
   ensureRing($('ring-readiness'), 'Readiness', '--acc');
   ensureRing($('ring-sleep'), 'Sleep', '--acc2');
   setRing($('ring-readiness'), 'Readiness', o.readiness);
   setRing($('ring-sleep'), 'Sleep', o.sleep);
+  // Say which night the scores are for, so stale data is obvious.
+  $('oura-day').textContent = o.day ? nightLabel(o.day) : 'Last night';
   $('oura-extra').textContent = [o.asleep && `${o.asleep} asleep`, o.restingHr && `Resting HR ${o.restingHr}`]
     .filter(Boolean).join(' · ') || ' ';
 }
@@ -477,6 +503,7 @@ async function loadNews() {
   renderNews(r?.items?.length ? r.items : SAMPLE.news);
   setLive('tag-news', Boolean(r?.items?.length));
   state.news = r?.items?.length ? r.items : null;
+  noteFetched('news', r?.fetchedAt);
 }
 
 async function loadOura() {
@@ -484,6 +511,7 @@ async function loadOura() {
   renderOura(r?.data ?? SAMPLE.oura);
   setLive('tag-oura', Boolean(r?.data));
   state.oura = r?.data ?? null;
+  noteFetched('oura', r?.fetchedAt);
   renderSummary();
 }
 
@@ -492,6 +520,7 @@ async function loadWorkout() {
   renderWorkout(r?.data ?? SAMPLE.workout);
   setLive('tag-workout', Boolean(r?.data));
   state.workout = r?.data ?? null;
+  noteFetched('workout', r?.fetchedAt);
   renderSummary();
 }
 
